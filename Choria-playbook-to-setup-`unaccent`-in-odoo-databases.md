@@ -30,11 +30,41 @@ plan example::setup_odoo_unaccent () {
       choria::run_playbook("choria::tasks::run",
         nodes  => [$result.host],
         task   => 'postgresql::sql',
+        run_as => 'odoo',
+        inputs => {
+          database => $database,
+          sql      => @(SQL),
+            CREATE SCHEMA IF NOT EXISTS unaccent_schema;
+            | SQL
+        },
+      )
+
+      choria::run_playbook("choria::tasks::run",
+        nodes  => [$result.host],
+        task   => 'postgresql::sql',
         run_as => 'postgres',
         inputs => {
           database => $database,
-          sql      => 'CREATE EXTENSION IF NOT EXISTS unaccent;',
-          password => 'unused',
+          sql      => @(SQL),
+            DROP EXTENSION IF EXISTS unaccent;
+            CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA unaccent_schema;
+            | SQL
+        },
+      )
+
+      choria::run_playbook("choria::tasks::run",
+        nodes  => [$result.host],
+        task   => 'postgresql::sql',
+        run_as => 'odoo',
+        inputs => {
+          database => $database,
+          sql      => @(SQL),
+            CREATE OR REPLACE FUNCTION public.unaccent(text) RETURNS text
+                LANGUAGE sql IMMUTABLE
+                AS $_$
+                    SELECT unaccent_schema.unaccent('unaccent_schema.unaccent', $1)
+                    $_$;
+            | SQL
         },
       )
     }
