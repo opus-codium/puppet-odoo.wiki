@@ -4,14 +4,20 @@ The following playbook setup `unaccent` in all odoo databases.
 
 ```puppet
 # A choria playbook to setup unaccent in odoo databases
-plan example::setup_odoo_unaccent () {
-  # Find nodes configuring odoo
-  $nodes = choria::discover(
-    discovery_method => 'mc',
-    classes          => [
-      'odoo',
-    ],
-  )
+plan example::setup_odoo_unaccent (
+  Optional[String[1]] $targets = undef,
+) {
+  if $targets {
+    $nodes = $targets.split(',')
+  } else {
+    # Find nodes configuring odoo
+    $nodes = choria::discover(
+      discovery_method => 'mc',
+      classes          => [
+        'odoo',
+      ],
+    )
+  }
 
   # Find all databases
   $results = choria::run_playbook("choria::tasks::run",
@@ -69,5 +75,8 @@ plan example::setup_odoo_unaccent () {
       )
     }
   }
+
+  # Pass back the list of nodes to the caller or CLI
+  $nodes
 }
 ```
